@@ -1,0 +1,11 @@
+Meeting Title: Online orders sync
+Date: Jan 12
+
+Transcript:
+Dana: Last week we said customers pick a pickup time in 30-minute slots. After the Saturday rush I want 15-minute slots, the 30-minute ones were overflowing.
+Sam: 15 works. Same capacity rule, max 6 orders per slot?
+Dana: Keep 6 for now, we'll see after two weekends.
+Sam: And slots that are full just disappear from the list?
+Dana: Show them greyed out with "full", people kept asking why times vanished.
+Sam: OK. I'll have it by the 23rd.
+Dana: Also, can you check if we can send an SMS when the order is ready? Not now, just tell me if it's possible.

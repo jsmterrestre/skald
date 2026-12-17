@@ -1,0 +1,23 @@
+{
+  "name": "skald",
+  "owner": {
+    "name": "jsmterrestre",
+    "url": "https://github.com/jsmterrestre"
+  },
+  "description": "Skald: from meeting transcript to pull request, with a second brain your agents can trust.",
+  "plugins": [
+    {
+      "name": "skald",
+      "source": "./",
+      "description": "Second brain + agents for Claude Code: meetings become decisions with status, decisions become stories, stories become verified pull requests.",
+      "category": "productivity",
+      "tags": [
+        "second-brain",
+        "decisions",
+        "meetings",
+        "subagents",
+        "tdd"
+      ]
+    }
+  ]
+}
