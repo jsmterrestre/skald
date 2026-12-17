@@ -2,13 +2,19 @@
 
 **The keeper of what was decided.** A Claude Code plugin that takes you from a meeting transcript to a pull request, through a second brain your agents can trust.
 
-```
-meeting ─▶ decision with status ─▶ story ─▶ plan ─▶ code ─▶ independent review ─▶ PR ─▶ workstream updated
-   ▲                                                                                          │
-   └──────────────────────────────────────── your brain ───────────────────────────────────────┘
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/flow-dark.svg">
+  <img alt="Skald flow: a meeting transcript becomes decisions in your brain, then stories, a plan, code checked by an independent reviewer, a pull request, and the workstream state goes back to the brain." src="docs/assets/flow-light.svg" width="100%">
+</picture>
 
 In Norse courts, the *skald* listened, recorded what was decided and told it again to whoever needed it. That is the job here: your agents never guess what was agreed, because they read it from a brain that knows what is **still valid**.
+
+## How it fits together
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
+  <img alt="Skald architecture: the public plugin loads agents, skills and hooks into a Claude Code session opened in your project. The session reads and writes your private brain and builds in your project. The guard hook keeps code agents out of meetings, requests and people." src="docs/assets/architecture-light.svg" width="100%">
+</picture>
 
 ## Why another second brain?
 
