@@ -154,3 +154,43 @@ test("check-hook passes, fails with output, and ignores unconnected repos", () =
   assert.match(r.err, /broken test/);
   assert.equal(run(["check-hook"], { brain, input: { cwd: os.tmpdir() } }).code, 0);
 });
+
+test("guard blocks real-looking secrets for everyone, but not placeholders or .env files", () => {
+  const brain = exampleBrain();
+  const w = (file_path, content) => run(["guard"], { brain, input: { tool_name: "Write", cwd: ROOT, tool_input: { file_path, content } } });
+  const aws = "AKIA" + "ABCDEFGHIJKLMNOP";
+  assert.ok(denied(w("src/config.ts", `const key = "${aws}";`)));
+  assert.ok(denied(w("src/db.ts", 'const password = "S3cr3tPassw0rd!";')));
+  assert.ok(!denied(w("src/db.ts", "const password = process.env.DB_PASSWORD;")));
+  assert.ok(!denied(w("src/db.ts", 'const password = "changeme-in-production";')));
+  assert.ok(!denied(w(".env", `AWS_KEY=${aws}`)));
+  const edit = run(["guard"], { brain, input: { tool_name: "Edit", cwd: ROOT, tool_input: { file_path: "a.py", new_string: "token = 'ghp_" + "a".repeat(36) + "'" } } });
+  assert.ok(denied(edit));
+});
+
+test("pull requests are blocked until the reviewer passed HEAD, only in connected repos", () => {
+  const brain = exampleBrain();
+  const repo = gitRepo("pr-gate");
+  execSync('git -c user.email=t@t -c user.name=t commit -q --allow-empty -m init', { cwd: repo });
+  const pr = () => run(["guard"], { brain, input: { tool_name: "Bash", cwd: repo, tool_input: { command: 'gh pr create --title "x" --body "y"' } } });
+  assert.ok(!denied(pr()), "not connected yet: no gate");
+  run(["connect", "--full"], { brain, cwd: repo });
+  const blocked = pr();
+  assert.ok(denied(blocked));
+  assert.match(blocked.out, /mark-reviewed --manual/);
+  assert.equal(run(["mark-reviewed"], { brain, cwd: repo }).code, 0);
+  assert.ok(!denied(pr()));
+  execSync('git -c user.email=t@t -c user.name=t commit -q --allow-empty -m next', { cwd: repo });
+  assert.ok(denied(pr()), "a new commit needs a new review");
+});
+
+test("init seeds a glossary and doctor reports the setup", () => {
+  const brain = path.join(tmp("doc"), "brain");
+  run(["init"], { brain });
+  assert.ok(fs.existsSync(path.join(brain, "glossary.md")));
+  const r = run(["doctor"], { brain, cwd: brain });
+  assert.match(r.out, /OK\s+Brain folder/);
+  assert.match(r.out, /OK\s+brain git · local only/);
+  execSync("git remote add origin https://example.com/x.git", { cwd: brain });
+  assert.match(run(["doctor"], { brain, cwd: brain }).out, /FAIL\s+brain git · has a remote/);
+});

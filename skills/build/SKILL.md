@@ -15,7 +15,7 @@ argument-hint: "[US-NNN]"
 
 ## Loop (at most 3 rounds)
 1. Use the `skald:implementer` subagent with: "Workstream `<workstream path>`, story `$0`, templates `<Brain>/<templates>`." From the second round on, also pass the reviewer's JSON of gaps.
-2. Use the `skald:reviewer` subagent with: "Workstream `<workstream path>`, story `$0`, decision index `<Brain>/<index>`, templates `<Brain>/<templates>`, base `<base branch>`."
+2. Use the `skald:reviewer` subagent with: "Workstream `<workstream path>`, story `$0`, decision index `<Brain>/<index>`, glossary `<Brain>/<glossary>`, templates `<Brain>/<templates>`, base `<base branch>`."
 3. If the verdict is `pass`, leave the loop.
 
 Subagents never talk to each other. You only pass artifacts along: story, plan, JSON of gaps.
@@ -23,7 +23,8 @@ Subagents never talk to each other. You only pass artifacts along: story, plan, 
 ## When done
 - **Failed 3 times:** stop. Show the remaining gaps and what each round tried. Two similar attempts without progress point to a problem in the plan or the story, not in the code.
 - **Passed:**
-  1. Show the reviewer's JSON. If `security_review_recommended` is `true`, recommend a security review before merging.
-  2. Draft the pull request: title `$0: <story title>`; body with the change summary, each acceptance criterion with its test, a link to the story in the brain, and anything "not verified".
-  3. Show title and body and ask whether to open it. With the user's OK: `git push -u origin HEAD` and `gh pr create --title ... --body ...`.
-  4. End with: "After the merge, run `/skald:close $0`."
+  1. Record the review: `node "${CLAUDE_PLUGIN_ROOT}/scripts/skald.mjs" mark-reviewed --brain "${user_config.brain_dir}"`. A hook blocks `gh pr create` for commits the reviewer did not pass.
+  2. Show the reviewer's JSON. If `security_review_recommended` is `true`, recommend a security review before merging.
+  3. Draft the pull request: title `$0: <story title>`; body with the change summary, each acceptance criterion with its test, a link to the story in the brain, and anything "not verified".
+  4. Show title and body and ask whether to open it. With the user's OK: `git push -u origin HEAD` and `gh pr create --title ... --body ...`.
+  5. End with: "After the merge, run `/skald:close $0`."

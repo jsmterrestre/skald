@@ -36,19 +36,29 @@ Skald stores **decisions with a status**. Every decision is `active`, `supersede
 | Command | What it does | Gate |
 |---|---|---|
 | `/skald:meeting` | Paste a transcript; it saves the raw file and writes minutes, decisions, requests and workstream updates | You review the `git diff` |
-| `/skald:intake` | Turns minutes or a request into user stories with Given/When/Then criteria | You approve the stories |
+| `/skald:intake` | Turns minutes or a request into user stories with Given/When/Then criteria, then the advisor recommends the approach | You approve stories + approach |
+| `/skald:grill` | Interviews you until stories and terms are clear; writes the glossary as terms settle | — |
 | `/skald:plan US-007` | Reads your code and writes a plan: what to reuse, steps, one test per criterion | You approve the plan |
 | `/skald:build US-007` | Implementer ⇄ reviewer loop (max 3 rounds), then drafts and opens the PR | You OK the PR |
 | `/skald:close US-007` | Updates the project docs and the workstream state | You review the `git diff` |
 | `/skald:ask <question>` | Answers from the brain with `file:line` sources | — |
+| `/skald:approach US-007` | Asks the advisor again: plain code, prompt, retrieval, fine-tuning or a custom model? | You approve |
 | `/skald:decision` | Creates, confirms or supersedes a decision | — |
+| `/skald:dod` | Drafts the workstream's Definition of Done from what your project really runs | You approve |
+| `/skald:doctor` | Checks the setup: Node, brain, folder map, local-only git, project connection, GitHub CLI | — |
 | `/skald:weekly-review` | Past deadlines, stalled requests, proposed decisions, lint | You approve each change |
 
-**Six agents**, each separate for a reason (own context, own tools, or independent judgment): `scribe`, `lookup`, `planner`, `implementer`, `reviewer`, `closer`.
+**Seven agents**, each separate for a reason (own context, own tools, or independent judgment): `scribe`, `lookup`, `advisor`, `planner`, `implementer`, `reviewer`, `closer`.
+
+**An advisor that speaks before anyone plans code.** After the stories come out of a meeting, the `advisor` says what kind of problem each one is and the cheapest approach that can work, climbing a ladder and justifying every step up: plain code → prompt → examples or retrieval → fine-tuning → custom model. Fine-tuning is only on the table when it can say why prompting is not enough and where the labeled data comes from. The disciplines it names (`architecture`, `data-engineering`, `ml-engineering`, `analysis`, `ui-patterns`) are loaded by the planner and enforced by the reviewer.
+
+**A glossary agents obey.** When a term is settled ("call it *adherence*, not *fit*"), it goes to `glossary.md`; the planner uses it, the reviewer fails screens that use the term to avoid.
 
 **Hooks that enforce what prompts can only ask for:**
 - code agents cannot read your people notes, meetings or requests, even when the whole brain is reachable;
 - the implementer cannot finish while your project's check command fails;
+- `gh pr create` is blocked for any commit the reviewer did not pass;
+- nobody (agent or main session) can write something that looks like a real API key, token or password into a file;
 - every write to the brain is linted: one "Current state" per workstream, decisions with status and source, an index that matches the files.
 
 ## Quick start

@@ -1,7 +1,7 @@
 {
   "name": "skald",
   "displayName": "Skald",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A second brain for Claude Code that takes you from meeting transcript to pull request: decisions with status, stories with acceptance criteria, and agents that verify their own work.",
   "author": {
     "name": "jsmterrestre",

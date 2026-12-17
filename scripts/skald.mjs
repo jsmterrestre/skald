@@ -8,6 +8,8 @@
 //   lint [--all]            brain checks (without --all: PostToolUse hook mode, reads stdin)
 //   guard                   PreToolUse hook: keeps code agents out of sensitive brain folders
 //   check-hook              SubagentStop hook for the implementer: runs the project's check command
+//   mark-reviewed [--manual]  record that the reviewer passed the current commit (unlocks gh pr create)
+//   doctor                  setup diagnostics
 //
 // The brain directory comes from --brain, CLAUDE_PLUGIN_OPTION_BRAIN_DIR or SKALD_BRAIN.
 
@@ -32,6 +34,7 @@ const DEFAULT_DIRS = {
   people: "people",
   templates: "_templates",
   home: "HOME.md",
+  glossary: "glossary.md",
 };
 const STATE_HEADING = /^#{1,6}\s*(current state|estado (atual|vigente)|estado actual)\b/i;
 // Folders each agent must not touch. The main session and the scribe are not restricted here.
@@ -258,7 +261,7 @@ function cmdContext() {
   const cfg = projectConfig(cwd);
   lines.push(`Brain: ${slash(brain)}`, `Today: ${today()}`);
   lines.push(
-    `Paths: decisions=${dirs.decisions} · index=${dirs.index_file} · meetings=${dirs.meetings} · raw=${dirs.raw} · requests=${dirs.requests_file} · workstreams=${dirs.workstreams} · people=${dirs.people} · templates=${dirs.templates} · home=${dirs.home}`
+    `Paths: decisions=${dirs.decisions} · index=${dirs.index_file} · meetings=${dirs.meetings} · raw=${dirs.raw} · requests=${dirs.requests_file} · workstreams=${dirs.workstreams} · people=${dirs.people} · templates=${dirs.templates} · home=${dirs.home} · glossary=${dirs.glossary}`
   );
   if (inside(cwd, brain)) lines.push("Location: inside the brain");
   else if (!cfg.root) lines.push("Location: not in a git repository");
@@ -313,6 +316,7 @@ function cmdInit() {
     ["index_file", "_index.md"],
     ["home", "HOME.md"],
     ["requests_file", "requests-log.md"],
+    ["glossary", "glossary.md"],
   ];
   if (!flag("--adopt"))
     for (const [key, tpl] of seed) {
@@ -430,16 +434,74 @@ function sensitive(dirs, keys) {
   return [...new Set(out.map(slash))];
 }
 
+// Patterns that look like real credentials. Placeholders and env lookups are ignored.
+const SECRET_PATTERNS = [
+  ["AWS access key", /AKIA[0-9A-Z]{16}/],
+  ["private key", /-----BEGIN (RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/],
+  ["GitHub token", /\bgh[pousr]_[A-Za-z0-9]{36,}\b/],
+  ["Anthropic API key", /\bsk-ant-[A-Za-z0-9_-]{20,}/],
+  ["API key (sk-)", /\bsk-(proj-)?[A-Za-z0-9_-]{32,}/],
+  ["Slack token", /\bxox[baprs]-[A-Za-z0-9-]{10,}/],
+  ["Google API key", /\bAIza[0-9A-Za-z_-]{35}\b/],
+  ["hardcoded credential", /\b(password|passwd|secret|api[_-]?key|access[_-]?token)\b["']?\s*[:=]\s*["']([^"'\s]{8,})["']/i],
+];
+const PLACEHOLDER = /example|changeme|change-me|placeholder|your[_-]|xxx|\*\*\*|<[^>]*>|\$\{|process\.env|os\.environ|getenv|dummy|fake|test/i;
+
+function findSecret(file, content) {
+  if (!content) return null;
+  const base = path.basename(String(file || ""));
+  if (/^\.env/.test(base) || /\.(example|sample|template)$/i.test(base)) return null;
+  for (const [kind, re] of SECRET_PATTERNS) {
+    const m = String(content).match(re);
+    if (m && !PLACEHOLDER.test(m[2] || m[0])) return kind;
+  }
+  return null;
+}
+
+function gitDir(cwd) {
+  const d = sh("git rev-parse --git-dir", cwd);
+  return d ? path.resolve(cwd, d) : null;
+}
+
+function deny(reason) {
+  console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } }));
+  process.exit(0);
+}
+
 function cmdGuard() {
   const input = readStdin();
+  const cwd = input.cwd || process.cwd();
+  const ti = input.tool_input || {};
+  const tool = input.tool_name || "";
+
+  // 1. secrets, for every agent and the main session
+  if (/^(Write|Edit|NotebookEdit)$/.test(tool) || ti.content || ti.new_string) {
+    const kind = findSecret(ti.file_path || ti.notebook_path, ti.content ?? ti.new_string ?? ti.new_source);
+    if (kind) deny(`This looks like a real ${kind} written into ${ti.file_path || "a file"}. Read it from an environment variable or a .env file that is not committed.`);
+  }
+
+  // 2. pull requests only for commits the reviewer passed, in connected repositories
+  if (typeof ti.command === "string" && /\b(gh\s+pr\s+create|glab\s+mr\s+create)\b/.test(ti.command)) {
+    const cfg = projectConfig(cwd);
+    if (cfg.mode) {
+      const head = sh("git rev-parse HEAD", cfg.root);
+      const gd = gitDir(cfg.root);
+      let reviewed = "";
+      try {
+        reviewed = fs.readFileSync(path.join(gd, "skald-reviewed"), "utf8");
+      } catch {}
+      if (head && !reviewed.split(/\r?\n/).some((l) => l.startsWith(head)))
+        deny(`The reviewer has not passed commit ${head.slice(0, 7)}. Run /skald:build so the skald:reviewer checks it. If you reviewed it yourself, record that with: node "${slash(path.join(PLUGIN_ROOT, "scripts", "skald.mjs"))}" mark-reviewed --manual`);
+    }
+  }
+
+  // 3. code agents stay out of sensitive brain folders
   const agent = String(input.agent_type || "").replace(/^.*:/, "");
   const keys = BLOCKED[agent];
   const brain = brainDir();
   if (!keys || !brain) process.exit(0);
   const dirs = brainConfig(brain);
   const forbidden = sensitive(dirs, keys).map((r) => path.join(brain, r));
-  const cwd = input.cwd || process.cwd();
-  const ti = input.tool_input || {};
   const targets = [ti.file_path, ti.path, ti.notebook_path].filter(Boolean).map((p) => path.resolve(cwd, expand(p)));
   if (ti.pattern && /[\\/]/.test(ti.pattern)) targets.push(path.resolve(ti.path ? path.resolve(cwd, expand(ti.path)) : cwd, expand(ti.pattern)));
   let hit = targets.some((t) => forbidden.some((f) => inside(t, f)));
@@ -447,17 +509,61 @@ function cmdGuard() {
     const cmd = norm(ti.command.replace(/~(?=\/)/g, slash(os.homedir())));
     hit = forbidden.some((f) => cmd.includes(norm(f)));
   }
-  if (!hit) process.exit(0);
-  console.log(
-    JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: "PreToolUse",
-        permissionDecision: "deny",
-        permissionDecisionReason: `The ${agent} agent has no access to ${sensitive(dirs, keys).join(", ")} in the brain. Use what came in the task or ask the user.`,
-      },
-    })
-  );
+  if (hit) deny(`The ${agent} agent has no access to ${sensitive(dirs, keys).join(", ")} in the brain. Use what came in the task or ask the user.`);
   process.exit(0);
+}
+
+function cmdMarkReviewed() {
+  const cfg = projectConfig(process.cwd());
+  if (!cfg.root) fail("Run this inside a git repository.");
+  const head = sh("git rev-parse HEAD", cfg.root) || fail("No commit to mark.");
+  const file = path.join(gitDir(cfg.root), "skald-reviewed");
+  fs.appendFileSync(file, `${head} ${new Date().toISOString()} ${flag("--manual") ? "manual" : "reviewer"}\n`);
+  console.log(`Recorded: ${head.slice(0, 7)} ${flag("--manual") ? "(manual review)" : "passed the reviewer"}.`);
+}
+
+function cmdDoctor() {
+  const rows = [];
+  const add = (status, what, detail = "") => rows.push(`${status.padEnd(4)}  ${what}${detail ? " · " + detail : ""}`);
+  const major = Number(process.versions.node.split(".")[0]);
+  add(major >= 18 ? "OK" : "FAIL", `Node ${process.versions.node}`, major >= 18 ? "" : "Skald needs Node 18 or newer");
+  const brain = brainDir();
+  if (!brain) add("FAIL", "Brain folder", "not set: /plugin → skald → configure → Brain folder");
+  else if (!fs.existsSync(brain)) add("FAIL", "Brain folder", `${slash(brain)} does not exist: run /skald:init`);
+  else {
+    add("OK", "Brain folder", slash(brain));
+    const dirs = brainConfig(brain);
+    add(fs.existsSync(path.join(brain, ".skald.json")) ? "OK" : "WARN", ".skald.json", fs.existsSync(path.join(brain, ".skald.json")) ? "" : "missing: run /skald:init (or --adopt)");
+    for (const k of ["decisions", "meetings", "workstreams", "templates"])
+      add(fs.existsSync(abs(brain, dirs, k)) ? "OK" : "WARN", `folder ${dirs[k]}`, fs.existsSync(abs(brain, dirs, k)) ? "" : "missing");
+    for (const k of ["index_file", "glossary", "requests_file"])
+      add(fs.existsSync(abs(brain, dirs, k)) ? "OK" : "WARN", `file ${dirs[k]}`, fs.existsSync(abs(brain, dirs, k)) ? "" : "missing; agents will create it when needed");
+    if (!fs.existsSync(path.join(brain, ".git"))) add("WARN", "brain git", "not a git repository: run git init in the brain (no remote)");
+    else {
+      const remotes = sh("git remote", brain);
+      add(remotes ? "FAIL" : "OK", "brain git", remotes ? `has a remote (${remotes.split("\n").join(", ")}): the brain must stay local` : "local only");
+    }
+    const lint = lintAll(brain, dirs);
+    add(lint.length ? "WARN" : "OK", "brain lint", lint.length ? `${lint.length} issue(s): run /skald:weekly-review` : "");
+  }
+  const cfg = projectConfig(process.cwd());
+  if (cfg.root) {
+    add(cfg.mode ? "OK" : "WARN", `project ${path.basename(cfg.root)}`, cfg.mode ? `mode ${cfg.mode}, workstream ${cfg.workstream}` : "not connected: /skald:connect");
+    if (cfg.mode) add(cfg.check ? "OK" : "WARN", "check command", cfg.check || "not set: /skald:connect --check \"...\"");
+  } else add("INFO", "project", "not in a git repository");
+  const ghv = sh("gh --version", process.cwd());
+  if (!ghv) add("WARN", "GitHub CLI", "not installed: /skald:build cannot open pull requests");
+  else {
+    let authed = true;
+    try {
+      execSync("gh auth status", { stdio: "ignore" });
+    } catch {
+      authed = false;
+    }
+    add(authed ? "OK" : "WARN", "GitHub CLI", authed ? ghv.split("\n")[0] : "not logged in: run gh auth login");
+  }
+  add("INFO", "plugin", slash(PLUGIN_ROOT));
+  console.log(rows.join("\n"));
 }
 
 function cmdCheckHook() {
@@ -474,7 +580,7 @@ function cmdCheckHook() {
   }
 }
 
-const commands = { context: cmdContext, next: cmdNext, init: cmdInit, connect: cmdConnect, lint: cmdLint, guard: cmdGuard, "check-hook": cmdCheckHook };
+const commands = { context: cmdContext, next: cmdNext, init: cmdInit, connect: cmdConnect, lint: cmdLint, guard: cmdGuard, "check-hook": cmdCheckHook, "mark-reviewed": cmdMarkReviewed, doctor: cmdDoctor };
 const run = commands[args[0]];
-if (!run) fail("Usage: skald.mjs context | next D|R|US [workstream] | init [--adopt] [--map k=v,...] | connect --full|--restricted [--workstream w] [--check cmd] | lint [--all] | guard | check-hook  (all accept --brain <dir>)");
+if (!run) fail("Usage: skald.mjs context | next D|R|US [workstream] | init [--adopt] [--map k=v,...] | connect --full|--restricted [--workstream w] [--check cmd] | lint [--all] | guard | check-hook | mark-reviewed [--manual] | doctor  (all accept --brain <dir>)");
 run();

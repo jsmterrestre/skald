@@ -20,7 +20,7 @@ Nothing here deletes history. The new format applies from now on; old notes stay
 
 `--adopt` adds `_templates/` and `.skald.json` and creates nothing else. Keys: `decisions`, `index_file`, `meetings`, `raw`, `requests_file`, `workstreams`, `people`, `templates`, `home`, `request_prefix`.
 
-Then compare your `CLAUDE.md` with `_templates/brain-CLAUDE.md` and merge the sections "Each fact lives in one place", "Decisions" and "State and history".
+Add `glossary` to the map if you already keep one (`glossary=vocabulary.md`). Then compare your `CLAUDE.md` with `_templates/brain-CLAUDE.md` and merge the sections "Each fact lives in one place", "Decisions" and "State and history".
 
 ## 3. Decisions with status, for active topics only
 

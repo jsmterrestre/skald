@@ -33,6 +33,7 @@ CI runs the first two.
 ## Good first contributions
 
 - Brain lint rules (stale workstreams, broken links between notes).
+- More discipline skills (security, mobile, infrastructure) in the same shape as `data-engineering`.
 - Adapters for transcript formats (Zoom, Teams, Google Meet exports).
 - Translations of the docs.
 - A recorded demo of the full loop on the example brain.

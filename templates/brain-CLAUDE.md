@@ -18,6 +18,7 @@ My second brain of work: requests, meetings, decisions, workstreams and how the 
 | What happened in a workstream | `workstreams/<name>/history.md` (append only) |
 | Stories and plans | `workstreams/<name>/specs/` |
 | How someone asks, follows up and decides | `people/<name>.md` |
+| What a term means | `glossary.md` (term, meaning, term to avoid, source) |
 | Received material | `workstreams/<name>/files/YYYY-MM-DD-name/` (never edited) |
 
 Everywhere else, cite the ID or link. Do not copy the content.
@@ -36,4 +37,4 @@ Everywhere else, cite the ID or link. Do not copy the content.
 - This folder is never published. Its git repository has no remote.
 
 ## Workflow
-`/skald:meeting`, `/skald:decision`, `/skald:ask`, `/skald:weekly-review`. No agent commits here: I review with `git diff` and commit.
+`/skald:meeting`, `/skald:intake`, `/skald:grill`, `/skald:decision`, `/skald:ask`, `/skald:weekly-review`. No agent commits here: I review with `git diff` and commit.

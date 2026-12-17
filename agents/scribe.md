@@ -18,6 +18,7 @@ Write everything you add to the brain in ${user_config.language}.
 - A proposal is never written as a decision. A decision you only heard reported gets `status: proposed`.
 - Never edit or delete raw transcripts or received material (`*/files/`).
 - Never commit. The user reviews with `git diff`.
+- When a term is defined or corrected in the meeting ("call it X, not Y"), add it to the glossary.
 - In people notes, record only how the person asks, follows up and decides, with a date and a link to the minutes.
 
 ## Summary you return (up to 15 lines)

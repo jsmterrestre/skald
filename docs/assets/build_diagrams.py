@@ -80,11 +80,11 @@ def flow(t):
     o.append(text(44, 52, "Your brain", t["brain"], 17, 700))
     o.append(text(44, 74, "local Markdown folder · git with no remote", t["muted"], 13))
     x = 44
-    for label in ["decisions/_index.md", "workstreams/<name>/specs", "meetings", "requests", "people"]:
+    for label in ["decisions/_index.md", "glossary.md", "workstreams/<name>/specs", "meetings", "requests", "people"]:
         s, w = chip(x, 96, label, t["brain"], t["card"])
         o.append(s)
         x += w + 12
-    o.append(text(W - 44, 115, "agents read the index of active decisions, never the whole brain", t["muted"], 13, 400, "end"))
+    o.append(text(W - 44, 115, "agents read the index, never the whole brain", t["muted"], 13, 400, "end"))
 
     # project band
     o.append(rect(20, 492, W - 40, 128, t["proj_bg"], t["proj"], r=14))
@@ -100,7 +100,7 @@ def flow(t):
     # steps
     steps = [
         ("1", "/skald:meeting", ["transcript → minutes,", "decisions, requests"], "brain", "you review the diff"),
-        ("2", "/skald:intake", ["user stories with", "Given / When / Then"], "brain", "you approve"),
+        ("2", "/skald:intake", ["stories + criteria;", "advisor: which approach"], "brain", "you approve"),
         ("3", "/skald:plan", ["reads your code: reuse,", "steps, a test per criterion"], "both", "you approve"),
         ("4", "/skald:build", ["implementer ⇄ reviewer", "up to 3 rounds"], "proj", None),
         ("5", "pull request", ["drafted with criteria", "and evidence"], "proj", "you say OK"),
@@ -157,19 +157,20 @@ def flow(t):
 # ---------------------------------------------------------------- architecture
 
 def architecture(t):
-    W, H = 1280, 600
+    W, H = 1280, 700
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" '
          f'aria-label="Skald architecture: the public plugin installs agents, skills and hooks into Claude Code. The session works in your project and reads and writes your private brain. Hooks keep code agents out of people, meetings and requests.">',
          arrow_defs(t)]
 
     # plugin (left)
-    px, py, pw, ph = 20, 20, 450, 560
+    px, py, pw, ph = 20, 20, 450, 660
     o.append(rect(px, py, pw, ph, t["band"], t["line"], r=14))
     o.append(text(px + 24, py + 34, "Skald plugin", t["ink"], 18, 700))
     o.append(text(px + 24, py + 56, "public on GitHub · installed once with /plugin", t["muted"], 13))
     y = py + 92
-    o.append(text(px + 24, y, "6 agents", t["agent"], 14, 700))
+    o.append(text(px + 24, y, "7 agents", t["agent"], 14, 700))
     agents = [("scribe", "records meetings, writes stories"), ("lookup", "answers from the brain, with sources"),
+              ("advisor", "code? prompt? fine-tuning? which disciplines"),
               ("planner", "plan: reuse, steps, tests"), ("implementer", "tests first, then code"),
               ("reviewer", "read-only, tries to fail it"), ("closer", "docs + workstream state")]
     for i, (name, desc) in enumerate(agents):
@@ -177,23 +178,26 @@ def architecture(t):
         s, w = chip(px + 24, yy, name, t["agent"], t["agent_bg"], w=118)
         o.append(s)
         o.append(text(px + 154, yy + 19, desc, t["muted"], 13))
-    y = y + 14 + 6 * 34 + 30
-    o.append(text(px + 24, y, "12 skills", t["agent"], 14, 700))
-    o.append(text(px + 24, y + 24, "/skald:meeting  intake  plan  build  close", t["ink"], 13, 400, mono=True))
-    o.append(text(px + 24, y + 44, "/skald:ask  decision  weekly-review  init  connect", t["ink"], 13, 400, mono=True))
-    y += 84
-    o.append(text(px + 24, y, "3 hooks · enforced, not just asked", t["shield"], 14, 700))
+    y = y + 14 + 7 * 34 + 30
+    o.append(text(px + 24, y, "19 skills", t["agent"], 14, 700))
+    o.append(text(px + 24, y + 24, "/skald:meeting  intake  grill  approach", t["ink"], 13, 400, mono=True))
+    o.append(text(px + 24, y + 44, "/skald:plan  build  close  ask  decision", t["ink"], 13, 400, mono=True))
+    o.append(text(px + 24, y + 64, "+ data · ML · analysis · architecture · UI", t["muted"], 13))
+    y += 104
+    o.append(text(px + 24, y, "hooks · enforced, not just asked", t["shield"], 14, 700))
     hooks = [("guard", "code agents can't read people, meetings, requests"),
+             ("secrets", "no real keys or passwords written to files"),
+             ("pr gate", "no PR for a commit the reviewer didn't pass"),
              ("lint", "every brain write: one state, decisions with status"),
              ("check", "implementer can't finish while tests fail")]
     for i, (name, desc) in enumerate(hooks):
         yy = y + 14 + i * 34
-        s, w = chip(px + 24, yy, name, t["shield"], t["shield_bg"], w=78)
+        s, w = chip(px + 24, yy, name, t["shield"], t["shield_bg"], w=88)
         o.append(s)
-        o.append(text(px + 114, yy + 19, desc, t["muted"], 13))
+        o.append(text(px + 124, yy + 19, desc, t["muted"], 13))
 
     # session (middle)
-    sx, sy, sw_, sh = 530, 230, 250, 140
+    sx, sy, sw_, sh = 530, 270, 250, 140
     scx = sx + sw_ / 2
     o.append(rect(sx, sy, sw_, sh, t["card"], t["agent"], r=14, sw=1.8))
     o.append(text(scx, sy + 38, "Claude Code session", t["ink"], 16, 700, "middle"))
@@ -204,11 +208,12 @@ def architecture(t):
     o.append(text((px + pw + sx) / 2, sy + sh / 2 - 10, "loads", t["muted"], 12.5, 500, "middle"))
 
     # brain (right top)
-    bx, by, bw, bh = 850, 20, 410, 310
+    bx, by, bw, bh = 850, 40, 410, 340
     o.append(rect(bx, by, bw, bh, t["brain_bg"], t["brain"], r=14))
     o.append(text(bx + 24, by + 34, "Your brain", t["brain"], 18, 700))
     o.append(text(bx + 24, by + 56, "private · local git, no remote", t["muted"], 13))
     folders = [("decisions/_index.md", "active decisions only", False), ("workstreams/<name>/", "state, specs, plans", False),
+               ("glossary.md", "terms and words to avoid", False),
                ("meetings/", "minutes and transcripts", True), ("requests/log.md", "what was asked of you", True),
                ("people/", "how people ask and decide", True)]
     for i, (f, d, sensitive) in enumerate(folders):
@@ -222,7 +227,7 @@ def architecture(t):
     o.append(text(bx + 42, by + bh - 18, "red: the guard hook keeps code agents out", t["shield"], 12.5, 600))
 
     # project (right bottom)
-    rx, ry, rw, rh = 850, 370, 410, 210
+    rx, ry, rw, rh = 850, 430, 410, 230
     o.append(rect(rx, ry, rw, rh, t["proj_bg"], t["proj"], r=14))
     o.append(text(rx + 24, ry + 34, "Your project", t["proj"], 18, 700))
     o.append(text(rx + 24, ry + 56, "any repository", t["muted"], 13))
@@ -236,12 +241,12 @@ def architecture(t):
     o.append(text(rx + 24, ry + rh - 14, "both .claude files stay out of git", t["muted"], 12))
 
     # session to brain
-    ay = 150
+    ay = 170
     o.append(path(f"M{scx} {sy - 4} L{scx} {ay} L{bx - 6} {ay}", t["brain"], "brain"))
     o.append(text(scx + 14, ay - 26, "reads index + workstream", t["brain"], 12.5, 600))
     o.append(text(scx + 14, ay - 9, "writes via scribe, closer", t["brain"], 12.5, 600))
     # session to project
-    by2 = 470
+    by2 = 530
     o.append(path(f"M{scx} {sy + sh + 4} L{scx} {by2} L{rx - 6} {by2}", t["proj"], "proj"))
     o.append(text(scx + 14, by2 + 22, "builds, tests, opens the PR", t["proj"], 12.5, 600))
     o.append("</svg>")
