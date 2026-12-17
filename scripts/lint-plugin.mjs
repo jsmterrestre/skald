@@ -11,7 +11,7 @@ const errors = [];
 const err = (file, msg) => errors.push(`${path.relative(ROOT, file)}: ${msg}`);
 
 function frontmatter(file) {
-  const text = fs.readFileSync(file, "utf8");
+  const text = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
   const m = text.match(/^---\n([\s\S]*?)\n---\n/);
   if (!m) {
     err(file, "missing frontmatter");

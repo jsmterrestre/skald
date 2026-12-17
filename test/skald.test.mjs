@@ -148,7 +148,7 @@ test("check-hook passes, fails with output, and ignores unconnected repos", () =
   const repo = gitRepo("checked");
   run(["connect", "--full", "--check", "exit 0"], { brain, cwd: repo });
   assert.equal(run(["check-hook"], { brain, input: { cwd: repo } }).code, 0);
-  run(["connect", "--full", "--check", "echo broken test >&2; exit 1"], { brain, cwd: repo });
+  run(["connect", "--full", "--check", `node -e "console.error('broken test'); process.exit(1)"`], { brain, cwd: repo });
   const r = run(["check-hook"], { brain, input: { cwd: repo } });
   assert.equal(r.code, 2);
   assert.match(r.err, /broken test/);
